@@ -21,6 +21,5 @@ module.exports = {
   // Sayn elsewhere on the internet. Shown in the footer and wherever a page has <!-- network -->.
   network: [
     { title: 'r/sayn', url: 'https://www.reddit.com/r/sayn/', description: 'The Sayn community on Reddit.' },
-    { title: 'Discord', url: 'https://discord.gg/fNu5HeV9Xj', description: 'The Sayn community Discord.' },
   ],
 };
