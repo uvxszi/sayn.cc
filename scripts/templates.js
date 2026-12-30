@@ -1,4 +1,4 @@
-// The HTML around and inside every page: head, header, footer, and the gallery pages.
+// The HTML around and inside every page: head, header and footer.
 // build.js calls these; pages/*.html only hold what goes between the header and the footer.
 
 const site = require('../data/site');
@@ -9,7 +9,6 @@ const esc = (text) => String(text == null ? '' : text)
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
-const slug = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const absolute = (url) => (/^https?:/.test(url) ? url : site.url + url);
 const structuredData = (data) => '  <script type="application/ld+json">\n' + JSON.stringify(data, null, 2) + '\n  </script>\n';
 const author = { '@type': 'Person', name: site.author.name, url: site.author.url };
@@ -102,110 +101,4 @@ const websiteData = (description) => ({
   author,
 });
 
-const tagLinks = (tags) => tags.map((tag) => '<a href="/gallery/tags/' + slug(tag) + '/">' + esc(tag) + '</a>').join(' · ');
-const sizeAttrs = (item) => (item.previewWidth ? ' width="' + item.previewWidth + '" height="' + item.previewHeight + '"' : '');
-
-/**
- * A gallery list: the main gallery or one tag.
- * list: { url, title, description, items, allTags, pageNumber, totalPages, prevUrl, nextUrl }
- */
-function galleryList(list) {
-  const tags = [{ title: 'all', url: '/gallery/' }].concat(list.allTags.map((tag) => ({ title: tag, url: '/gallery/tags/' + slug(tag) + '/' })));
-
-  const items = list.items.map((item) => `  <div class="gallery-item">
-    <a href="${item.url}">
-      <img src="${esc(item.preview)}" alt="${esc(item.alt)}"${sizeAttrs(item)} loading="lazy">
-    </a>
-
-    <p>
-      <a href="${item.url}">${esc(item.title)}</a>
-      <small>${item.width} × ${item.height}</small>
-    </p>
-
-    <p class="gallery-tags">
-      ${tagLinks(item.tags)}
-    </p>
-  </div>
-`).join('');
-
-  const pagination = list.totalPages > 1 ? `
-<p class="pagination">
-  ${list.prevUrl ? '<a href="' + list.prevUrl + '">← Previous</a>' : ''}
-  <span>Page ${list.pageNumber} of ${list.totalPages}</span>
-  ${list.nextUrl ? '<a href="' + list.nextUrl + '">Next →</a>' : ''}
-</p>
-` : '';
-
-  return `<h1>${esc(list.title)}</h1>
-
-<p class="lede">
-  ${esc(list.description)}
-</p>
-
-<h2>Tags</h2>
-
-<p class="tag-list">
-${links(tags, (tag) => tag.url === list.firstUrl)}</p>
-
-<h2>Gallery <small>${list.total} entries</small></h2>
-
-<div class="gallery-grid">
-${items}</div>
-${pagination}`;
-}
-
-/**
- * One gallery entry.
- * item: { url, title, description, alt, file, tags, preview, width, height, sizeMb, downloads: [{ url, width, height, sizeMb }] }
- */
-function galleryItem(item) {
-  const downloads = item.downloads.map((download) => `  <li>
-    <a href="${esc(download.url)}" download>${download.width} × ${download.height} (${download.sizeMb} MB)</a><br>
-    Reduced resolution.
-  </li>
-`).join('');
-
-  return `<h1>${esc(item.title)}</h1>
-
-<p class="lede">
-  ${esc(item.description)}
-</p>
-
-<p>
-  <img class="gallery-preview" src="${esc(item.preview)}" alt="${esc(item.alt)}"${sizeAttrs(item)}>
-</p>
-
-<p class="gallery-tags">
-  Tags: ${tagLinks(item.tags)}
-</p>
-
-<h2>Downloads</h2>
-
-<ul class="pages">
-  <li>
-    <a href="${esc(item.original)}" download>Original — ${item.width} × ${item.height} (${item.sizeMb} MB)</a><br>
-    Original full-resolution file.
-  </li>
-${downloads}</ul>
-
-<p>
-  <a href="/gallery/">← Back to gallery</a>
-</p>
-`;
-}
-
-// Structured data for one gallery entry.
-const imageData = (item) => ({
-  '@context': 'https://schema.org',
-  '@type': 'ImageObject',
-  name: item.title,
-  description: item.description,
-  url: absolute(item.url),
-  contentUrl: absolute(item.original),
-  thumbnailUrl: absolute(item.preview),
-  width: item.width,
-  height: item.height,
-  creator: author,
-});
-
-module.exports = { esc, slug, absolute, layout, networkItems, websiteData, galleryList, galleryItem, imageData };
+module.exports = { esc, absolute, layout, networkItems, websiteData };

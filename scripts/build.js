@@ -2,12 +2,10 @@
 //
 //   node scripts/build.js                    build once
 //   node scripts/build.js --serve            build, then preview at http://localhost:4000 (rebuilds as you browse)
-//   node scripts/build.js --require-images   fail if scripts/build-gallery.sh has not been run (used on GitHub)
 //
 // What goes in:
 //   pages/*.html      one file per page: a comment with title, description and url, then the page's HTML
 //   data/site.js      site name, header links, community links
-//   data/gallery.js   the gallery entries
 //   assets/, CNAME, robots.txt and the other files in the root are copied as they are
 const fs = require('fs');
 const path = require('path');
@@ -18,9 +16,6 @@ const root = path.join(__dirname, '..');
 const out = path.join(root, '_site');
 const args = process.argv.slice(2);
 
-const ORIGINALS = 'assets/gallery/originals';
-const GENERATED = 'assets/gallery/generated';
-const PAGE_SIZE = 100; // gallery entries per list page
 const NOT_PUBLISHED = ['_site', 'scripts', 'pages', 'data', 'node_modules', 'README.md'];
 
 // Load a project file fresh each time, so --serve picks up edits.
@@ -55,35 +50,9 @@ function readPage(file) {
   }
   return page;
 }
-
-// Sizes of every gallery image. scripts/build-gallery.sh records them when it makes the resized
-// files; without it (no ImageMagick on this computer) the originals stand in for the previews.
-function gallerySizes() {
-  const manifest = path.join(root, GENERATED, 'sizes.ndjson');
-  if (fs.existsSync(manifest)) {
-    const sizes = {};
-    for (const line of fs.readFileSync(manifest, 'utf8').split('\n').filter(Boolean)) {
-      const entry = JSON.parse(line);
-      sizes[entry.id] = entry;
-    }
-    return sizes;
-  }
-  if (args.includes('--require-images')) throw new Error('Resized gallery images are missing. Run scripts/build-gallery.sh first.');
-  console.log('Note: resized gallery images not found, so previews use the original files. Fine for a local preview.');
-  return null;
-}
-
-function pngSize(file) {
-  const buffer = fs.readFileSync(path.join(root, file));
-  if (buffer.toString('latin1', 1, 4) !== 'PNG') throw new Error(file + ': a local preview without ImageMagick only understands PNG files.');
-  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
-}
-
 function build() {
   const site = load('data/site.js');
   const T = load('scripts/templates.js');
-  const entries = load('data/gallery.js');
-  const sizes = gallerySizes();
 
   // 1. Start from a copy of everything that is published as it is.
   fs.rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
@@ -92,7 +61,6 @@ function build() {
     if (name.startsWith('.') || name.startsWith('_') || NOT_PUBLISHED.includes(name)) continue;
     fs.cpSync(path.join(root, name), path.join(out, name), { recursive: true });
   }
-  fs.rmSync(path.join(out, GENERATED, 'sizes.ndjson'), { force: true });
 
   const sitemap = [];
   const write = (url, html) => {
@@ -101,79 +69,11 @@ function build() {
     fs.writeFileSync(file, html);
   };
 
-  // 2. Gallery entries, sorted by title.
-  const megabytes = (file) => (fs.statSync(path.join(root, file)).size / 1e6).toFixed(2);
-  const items = entries.map((entry) => {
-    const id = entry.file.replace(/\.[^.]+$/, '');
-    const original = ORIGINALS + '/' + entry.file;
-    const size = sizes ? sizes[id] : null;
-    if (sizes && !size) throw new Error('data/gallery.js lists ' + entry.file + ', but it is not in ' + ORIGINALS + '.');
-    const { width, height } = size || pngSize(original);
-    const fit = Math.min(1, 900 / Math.max(width, height));
-    const downloads = [];
-    for (const max of [2560, 1920]) {
-      if (size && size['has_' + max]) {
-        downloads.push({ url: '/' + GENERATED + '/' + id + '-' + max + '.png', width: size['width_' + max], height: size['height_' + max], sizeMb: size['size_' + max + '_mb'] });
-      }
-    }
-    return {
-      ...entry,
-      id,
-      url: '/gallery/' + id + '/',
-      original: '/' + original,
-      sizeMb: megabytes(original),
-      width,
-      height,
-      preview: size ? '/' + GENERATED + '/' + id + '-preview.webp' : '/' + original,
-      previewWidth: size ? size.preview_width : Math.round(width * fit),
-      previewHeight: size ? size.preview_height : Math.round(height * fit),
-      downloads,
-      tags: entry.tags || [],
-    };
-  }).sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
-
-  for (const item of items) {
-    const description = item.description + ' Original ' + item.width + ' × ' + item.height + ' image from the official Sayn gallery, with downloads.';
-    write(item.url, T.layout({ url: item.url, title: item.title, description, image: item.preview, data: T.imageData(item) }, T.galleryItem(item)));
-    sitemap.push({ url: item.url, lastmod: lastChanged('data/gallery.js', ORIGINALS + '/' + item.file), image: item.original });
-  }
-
-  // 3. Gallery lists: everything, then one list per tag. Long lists are split into pages.
-  const allTags = [...new Set(items.flatMap((item) => item.tags))].sort();
-  const galleryDate = lastChanged('data/gallery.js', ORIGINALS);
-  const lists = [{ url: '/gallery/', title: 'Gallery', description: 'Official Sayn art, wallpapers, images and other visual material.', items }];
-  for (const tag of allTags) {
-    const name = tag.split(/[-_ ]/).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-    lists.push({ url: '/gallery/tags/' + T.slug(tag) + '/', title: name + ' — Gallery', description: 'Sayn gallery items tagged ' + tag + '.', items: items.filter((item) => item.tags.includes(tag)) });
-  }
-  for (const list of lists) {
-    const totalPages = Math.max(1, Math.ceil(list.items.length / PAGE_SIZE));
-    const pageUrl = (n) => (n === 1 ? list.url : list.url + 'page/' + n + '/');
-    for (let n = 1; n <= totalPages; n++) {
-      const title = n === 1 ? list.title : list.title + ' — Page ' + n;
-      const content = T.galleryList({
-        title,
-        description: list.description,
-        firstUrl: list.url,
-        items: list.items.slice((n - 1) * PAGE_SIZE, n * PAGE_SIZE),
-        total: list.items.length,
-        allTags,
-        pageNumber: n,
-        totalPages,
-        prevUrl: n > 1 ? pageUrl(n - 1) : null,
-        nextUrl: n < totalPages ? pageUrl(n + 1) : null,
-      });
-      write(pageUrl(n), T.layout({ url: pageUrl(n), title, description: list.description }, content));
-      sitemap.push({ url: pageUrl(n), lastmod: galleryDate });
-    }
-  }
-
   // 4. The pages in pages/.
   const pages = fs.readdirSync(path.join(root, 'pages')).filter((file) => file.endsWith('.html')).map(readPage);
   for (const page of pages) {
     const content = page.content
-      .replace(/<!--\s*network\s*-->/g, T.networkItems().trim())
-      .replace(/<!--\s*gallery-count\s*-->/g, items.length + ' entries');
+      .replace(/<!--\s*network\s*-->/g, T.networkItems().trim());
     write(page.url, T.layout({
       url: page.url,
       title: page.title,
@@ -186,12 +86,10 @@ function build() {
     if (page.robots !== 'noindex') sitemap.unshift({ url: page.url, lastmod: lastChanged(page.file) });
   }
 
-  // 5. Sitemap, with the date each page last changed and the full-size image for gallery entries.
   sitemap.sort((x, y) => x.url.split('/').length - y.url.split('/').length || x.url.localeCompare(y.url));
   const xml = sitemap.map((entry) => '  <url>\n    <loc>' + T.esc(T.absolute(entry.url)) + '</loc>\n    <lastmod>' + entry.lastmod + '</lastmod>\n'
-    + (entry.image ? '    <image:image>\n      <image:loc>' + T.esc(encodeURI(T.absolute(entry.image))) + '</image:loc>\n    </image:image>\n' : '')
     + '  </url>\n').join('');
-  fs.writeFileSync(path.join(out, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset\n  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + xml + '</urlset>\n');
+  fs.writeFileSync(path.join(out, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset\n  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + xml + '</urlset>\n');
 
   return sitemap.length;
 }

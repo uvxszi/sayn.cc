@@ -244,84 +244,6 @@ body.error-page main {
   padding-top: 12vh;
 }
 
-/* Gallery */
-
-.tag-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1rem;
-  max-width: none;
-}
-
-.tag-list a[aria-current="page"] {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 1.5rem;
-  align-items: start;
-  margin-top: 1rem;
-}
-
-/* Every thumbnail is a square box. The whole image is scaled to fit inside it, and the box is
-   a shade lighter than the images, so landscape, square and portrait are easy to tell apart. */
-.gallery-item img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1 / 1;
-  object-fit: contain;
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  background: var(--frame);
-}
-
-.gallery-item a:hover img {
-  border-color: var(--level);
-}
-
-.gallery-item p {
-  margin: 0.45rem 0 0;
-  font-size: 0.875rem;
-}
-
-.gallery-preview {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: 80vh;
-  border: 1px solid var(--line);
-}
-
-.gallery-tags {
-  color: var(--dim);
-  font-size: 0.75rem !important;
-}
-
-.gallery-tags a {
-  color: var(--dim);
-  text-decoration-color: var(--line);
-}
-
-.gallery-tags a:hover {
-  color: var(--link-hover);
-}
-
-.pagination {
-  display: flex;
-  justify-content: space-between;
-  gap: 1.25rem;
-  max-width: none;
-  margin-top: 2.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.8rem;
-}
-
 /* Small screens */
 
 @media (max-width: 40rem) {
@@ -342,13 +264,4 @@ body.error-page main {
     padding-left: 1.5rem;
   }
 
-  .pagination {
-    display: block;
-  }
-
-  .pagination span,
-  .pagination a {
-    display: block;
-    margin-bottom: 0.5rem;
-  }
 }

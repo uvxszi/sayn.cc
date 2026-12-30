@@ -33,16 +33,8 @@ jobs:
         with:
           fetch-depth: 0 # full history, so the sitemap can date each page by its last commit
 
-      - name: Install ImageMagick
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
-
-      - name: Generate gallery image files
-        run: bash scripts/build-gallery.sh
-
       - name: Build the site
-        run: node scripts/build.js --require-images
+        run: node scripts/build.js
 
       - name: Find pages that differ from the live site
         id: changed

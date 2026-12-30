@@ -6,7 +6,7 @@ module.exports = {
   url: 'https://sayn.cc',
 
   // Used for a page that has no description of its own.
-  description: 'The official site for Sayn and Strange Encounters Sayn. Art, fiction, galleries, projects, archives and other material.',
+  description: 'The official site for Sayn and Strange Encounters Sayn. Art, fiction, projects, archives and other material.',
 
   author: { name: 'uvxszi', url: 'https://uvxszi.com/' },
 
@@ -15,7 +15,6 @@ module.exports = {
     { title: 'Sayn', url: '/' },
     { title: 'What is Sayn?', url: '/about/' },
     { title: 'Strange Encounters Sayn', url: '/strange-encounters-sayn/' },
-    { title: 'Gallery', url: '/gallery/' },
     { title: 'Links', url: '/links/' },
   ],
 
